@@ -47,6 +47,19 @@ export default function LoginPage() {
     }
   };
 
+  const handleDemoSession = async () => {
+    setLoading(true);
+    try {
+      const apiBase = (process.env.NEXT_PUBLIC_API_BASE_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '');
+      const res = await fetch(`${apiBase}/api/auth/demo`, { method: 'POST', credentials: 'include' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      window.location.href = '/';
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : 'Demo session failed.');
+      setLoading(false);
+    }
+  };
+
   return (
     <div className="max-w-4xl mx-auto space-y-8 pb-12">
       <PageHeader
@@ -75,6 +88,14 @@ export default function LoginPage() {
             >
               <GitHubIcon className="h-5 w-5 text-zinc-950" />
               <span>Sign in with GitHub</span>
+            </button>
+
+            <button
+              onClick={handleDemoSession}
+              disabled={loading}
+              className="w-full flex items-center justify-center px-5 py-2.5 rounded-xl border border-indigo-500/40 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 font-semibold text-xs transition-all disabled:opacity-50"
+            >
+              Launch Demo Reviewer Session (Read-Only Viewer)
             </button>
 
             {!oauthEnabled && !loading && (

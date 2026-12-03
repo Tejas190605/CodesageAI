@@ -192,6 +192,76 @@ def get_current_user_profile(
     }
 
 
+@router.post("/demo")
+def demo_reviewer_session(response: Response, db: Session = Depends(get_db)):
+    """Issues a restricted read-only viewer session for portfolio demonstration."""
+    user = upsert_user(
+        db=db,
+        github_id=99000001,
+        username="demo_reviewer",
+        email="demo_reviewer@example.local",
+        name="Portfolio Demo Reviewer",
+        avatar_url=None,
+    )
+    if user.role != "viewer":
+        user.role = "viewer"
+        db.commit()
+        db.refresh(user)
+
+    access_token = create_access_token({"sub": str(user.id), "username": user.username, "role": "viewer"})
+    is_prod = settings.ENVIRONMENT.lower() == "production"
+    response.set_cookie(
+        key="codesage_session",
+        value=access_token,
+        httponly=True,
+        secure=is_prod,
+        max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        samesite="none" if is_prod else "lax",
+    )
+    return {
+        "access_token": access_token,
+        "token_type": "bearer",
+        "user": {"id": user.id, "username": user.username, "role": "viewer"},
+    }
+
+
+@router.get("/demo/sample-review")
+def demo_sample_review(current_user: User = Depends(get_current_user)):
+    """Returns deterministic static-analysis findings for a controlled synthetic sample PR."""
+    sample_diff = (
+        "def fetch_user(cursor, user_id):\n"
+        "    query = f\"SELECT * FROM users WHERE id = {user_id}\"\n"
+        "    return cursor.execute(query)\n"
+    )
+    findings = [
+        {
+            "rule_id": "CS-SEC-001",
+            "severity": "high",
+            "file": "app/demo_repo/queries.py",
+            "line": 2,
+            "message": "Potential SQL injection via f-string interpolation; use parameterized queries.",
+            "source": "deterministic_static_rule",
+        },
+        {
+            "rule_id": "CS-TYPE-002",
+            "severity": "low",
+            "file": "app/demo_repo/queries.py",
+            "line": 1,
+            "message": "Missing return type annotation on public function 'fetch_user'.",
+            "source": "deterministic_static_rule",
+        },
+    ]
+    return {
+        "repository": "codesage-demo/sample-service",
+        "pr_number": 1,
+        "analysis_mode": "deterministic",
+        "llm_generated": False,
+        "reviewer": current_user.username,
+        "sample_diff": sample_diff,
+        "findings": findings,
+    }
+
+
 @router.post("/logout")
 def logout(response: Response):
     """Clears HTTP-only session cookies and logs user out."""

@@ -43,7 +43,9 @@ def client(db_session):
 
 
 @pytest.fixture
-def auth_client(client, admin_headers):
+def auth_client(client, admin_headers, monkeypatch):
+    from app.config import settings
+    monkeypatch.setattr(settings, "CODESAGE_REPOSITORIES", "Tejas190605/codexproj")
     client.headers.update(admin_headers)
     return client
 

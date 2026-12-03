@@ -107,7 +107,7 @@ jobs:
 
       - name: Install Alembic
         run: |
-          pip install alembic sqlalchemy
+          pip install -r backend/requirements.txt
 
       - name: Validate Migration Revision History
         env:

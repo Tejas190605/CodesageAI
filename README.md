@@ -2,6 +2,21 @@
 
 CodeSage AI automates GitHub pull request code reviews using webhook HMAC SHA-256 verification, deterministic security/quality policy checks, and Google Gemini 2.5 Flash structured analysis, paired with a Next.js 16 dashboard for reviewing findings, jobs, policies, and audit logs.
 
+
+## Live Demo & Screenshots
+
+- **Live Application:** [https://frontend-eta-seven-m7bx9umj7l.vercel.app](https://frontend-eta-seven-m7bx9umj7l.vercel.app)
+- **Demo Access:** Restricted Viewer Demo (`Launch Demo Reviewer Session` on `/login`, deterministic static sample PR review)
+
+![CodeSage AI Desktop Overview](docs/screenshots/01-overview.png)
+
+<details>
+<summary>Mobile Responsive View</summary>
+
+![CodeSage AI Mobile View](docs/screenshots/02-mobile-view.png)
+
+</details>
+
 ---
 
 ## Implemented Capabilities

@@ -3,6 +3,7 @@ from typing import Dict, Any
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from app.database import get_db
+from app.security.jwt_auth import get_current_user
 from app.services.analytics_service import (
     get_analytics_overview,
     get_review_analytics,
@@ -13,7 +14,11 @@ from app.services.analytics_service import (
 
 logger = logging.getLogger("codesage.routes.analytics")
 
-router = APIRouter(prefix="/api/analytics", tags=["Analytics & Insights"])
+router = APIRouter(
+    prefix="/api/analytics",
+    tags=["Analytics & Insights"],
+    dependencies=[Depends(get_current_user)],
+)
 
 
 @router.get("/overview")

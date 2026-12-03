@@ -37,7 +37,13 @@ def client(db_session):
     app.dependency_overrides.clear()
 
 
-def test_api_dashboard_reads_from_db(client, db_session):
+@pytest.fixture
+def auth_client(client, admin_headers):
+    client.headers.update(admin_headers)
+    return client
+
+
+def test_api_dashboard_reads_from_db(auth_client, db_session):
     repo = upsert_repository(db_session, owner="Tejas190605", name="codexproj")
     pr = upsert_pull_request(db_session, repo.id, number=1, title="Test PR", state="open")
 
@@ -58,7 +64,7 @@ def test_api_dashboard_reads_from_db(client, db_session):
     )
     create_review_with_findings(db_session, pr.id, summary=structured.summary, overall_rating=structured.overall_rating, markdown="Markdown", structured_review=structured)
 
-    res = client.get("/api/dashboard")
+    res = auth_client.get("/api/dashboard")
     assert res.status_code == 200
     data = res.json()
     assert data["repositories_count"] == 1
@@ -69,9 +75,9 @@ def test_api_dashboard_reads_from_db(client, db_session):
     assert data["recent_pull_requests"][0]["number"] == 1
 
 
-def test_api_repositories_reads_from_db(client, db_session):
+def test_api_repositories_reads_from_db(auth_client, db_session):
     upsert_repository(db_session, owner="Tejas190605", name="codexproj", description="CodeSage Repo")
-    res = client.get("/api/repositories")
+    res = auth_client.get("/api/repositories")
     assert res.status_code == 200
     data = res.json()
     assert len(data) == 1
@@ -79,12 +85,12 @@ def test_api_repositories_reads_from_db(client, db_session):
     assert data[0]["name"] == "codexproj"
 
 
-def test_api_pull_request_review_status_from_db(client, db_session):
+def test_api_pull_request_review_status_from_db(auth_client, db_session):
     repo = upsert_repository(db_session, owner="Tejas190605", name="codexproj")
     pr = upsert_pull_request(db_session, repo.id, number=1, title="PR 1")
     create_review_with_findings(db_session, pr.id, summary="Reviewed", overall_rating=8, markdown="Markdown Review")
 
-    res = client.get("/api/pulls/Tejas190605/codexproj/1/review")
+    res = auth_client.get("/api/pulls/Tejas190605/codexproj/1/review")
     assert res.status_code == 200
     data = res.json()
     assert data["reviewed"] is True

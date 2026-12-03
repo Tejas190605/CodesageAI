@@ -43,4 +43,5 @@ class ClaudeProvider(BaseLLMProvider):
         )
 
     def health_check(self) -> bool:
-        return True
+        # Experimental stub only — no live Anthropic SDK/API key wired
+        return False

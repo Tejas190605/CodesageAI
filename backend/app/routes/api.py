@@ -4,6 +4,7 @@ from fastapi import APIRouter, HTTPException, Query, Depends
 from sqlalchemy.orm import Session
 from app.config import settings
 from app.database import get_db
+from app.security.jwt_auth import get_current_user
 from app.models.db import Repository as DBRepository, PullRequest as DBPullRequest, Review as DBReview
 from app.db_repositories.repository_repo import (
     get_repository_by_owner_repo,
@@ -38,7 +39,11 @@ from app.services.review_renderer import (
 
 logger = logging.getLogger("codesage.routes.api")
 
-router = APIRouter(prefix="/api", tags=["dashboard-api"])
+router = APIRouter(
+    prefix="/api",
+    tags=["dashboard-api"],
+    dependencies=[Depends(get_current_user)],
+)
 
 
 def _is_repo_configured(owner: str, repo: str) -> bool:

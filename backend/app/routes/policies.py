@@ -5,12 +5,16 @@ from sqlalchemy.orm import Session
 from pydantic import BaseModel
 from app.database import get_db
 from app.models.db import ReviewPolicy, ReviewRule, PolicyEvaluation, RuleEvaluation, Review
+from app.security.jwt_auth import get_current_user, require_role
 from app.services.policy_config import get_effective_policy
 from app.services.policy_engine import evaluate_policy_for_pr
 
 logger = logging.getLogger("codesage.routes.policies")
 
-router = APIRouter(tags=["Policy Engine & Review Rules"])
+router = APIRouter(
+    tags=["Policy Engine & Review Rules"],
+    dependencies=[Depends(get_current_user)],
+)
 
 
 class PolicyUpdateRequest(BaseModel):
@@ -41,14 +45,28 @@ def list_policies(db: Session = Depends(get_db)) -> List[Dict[str, Any]]:
 def get_effective_repo_policy(owner: str, repo: str, db: Session = Depends(get_db)) -> Dict[str, Any]:
     """Retrieves resolved effective review policy hierarchy for a repository."""
     repository = f"{owner}/{repo}"
-    effective = get_effective_policy()
+    policy_rec = db.query(ReviewPolicy).filter(ReviewPolicy.name == f"repo:{repository}").first()
+    repo_overrides = None
+    if policy_rec and policy_rec.rules:
+        repo_overrides = {
+            "rules": {
+                r.rule_key: {
+                    "enabled": r.enabled,
+                    "severity": r.severity,
+                    "category": r.category,
+                    **(r.configuration or {}),
+                }
+                for r in policy_rec.rules
+            }
+        }
+    effective = get_effective_policy(repo_overrides=repo_overrides)
     return {
         "repository": repository,
         "effective_policy": effective
     }
 
 
-@router.put("/api/policies/repositories/{owner}/{repo}")
+@router.put("/api/policies/repositories/{owner}/{repo}", dependencies=[Depends(require_role(["admin"]))])
 def update_repo_policy(
     owner: str,
     repo: str,

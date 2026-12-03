@@ -151,7 +151,7 @@ def test_extract_overall_rating_malformed_returns_none():
     assert extract_overall_rating_from_markdown(human_comment) is None
 
 
-def test_api_repositories_endpoint(client, mocker):
+def test_api_repositories_endpoint(auth_client, mocker):
     """Tests GET /api/repositories returns list of configured repositories."""
     mocker.patch("app.config.settings.CODESAGE_REPOSITORIES", "testowner/testrepo")
 
@@ -165,7 +165,7 @@ def test_api_repositories_endpoint(client, mocker):
     })
     mocker.patch("app.routes.api.list_pull_requests", return_value=[{"number": 1}])
 
-    response = client.get("/api/repositories")
+    response = auth_client.get("/api/repositories")
     assert response.status_code == 200
     data = response.json()
     assert len(data) == 1
@@ -173,7 +173,7 @@ def test_api_repositories_endpoint(client, mocker):
     assert data[0]["open_pull_requests"] == 1
 
 
-def test_api_repository_detail_endpoint(client, mocker):
+def test_api_repository_detail_endpoint(auth_client, mocker):
     """Tests GET /api/repositories/{owner}/{repo}."""
     mocker.patch("app.config.settings.CODESAGE_REPOSITORIES", "testowner/testrepo")
 
@@ -185,7 +185,7 @@ def test_api_repository_detail_endpoint(client, mocker):
         {"number": 1, "title": "PR 1", "state": "open"}
     ])
 
-    response = client.get("/api/repositories/testowner/testrepo")
+    response = auth_client.get("/api/repositories/testowner/testrepo")
     assert response.status_code == 200
     data = response.json()
     assert "repository" in data
@@ -193,40 +193,40 @@ def test_api_repository_detail_endpoint(client, mocker):
     assert len(data["pull_requests"]) == 1
 
 
-def test_api_unconfigured_repository_404(client, mocker):
+def test_api_unconfigured_repository_404(auth_client, mocker):
     """Tests that querying an unconfigured repository returns HTTP 404."""
     mocker.patch("app.config.settings.CODESAGE_REPOSITORIES", "configured/repo")
 
-    response = client.get("/api/repositories/unconfigured/repo")
+    response = auth_client.get("/api/repositories/unconfigured/repo")
     assert response.status_code == 404
     assert "not configured" in response.json()["detail"]
 
 
-def test_api_pulls_endpoint_with_state_filters(client, mocker):
+def test_api_pulls_endpoint_with_state_filters(auth_client, mocker):
     """Tests GET /api/repositories/{owner}/{repo}/pulls with state query parameters."""
     mocker.patch("app.config.settings.CODESAGE_REPOSITORIES", "testowner/testrepo")
     mock_list = mocker.patch("app.routes.api.list_pull_requests", return_value=[
         {"number": 1, "title": "Open PR", "state": "open"}
     ])
 
-    res_all = client.get("/api/repositories/testowner/testrepo/pulls?state=all")
+    res_all = auth_client.get("/api/repositories/testowner/testrepo/pulls?state=all")
     assert res_all.status_code == 200
     mock_list.assert_called_with("testowner", "testrepo", state="all", max_pages=5)
 
-    res_open = client.get("/api/repositories/testowner/testrepo/pulls?state=open")
+    res_open = auth_client.get("/api/repositories/testowner/testrepo/pulls?state=open")
     assert res_open.status_code == 200
     mock_list.assert_called_with("testowner", "testrepo", state="open", max_pages=5)
 
 
-def test_api_pulls_endpoint_invalid_state_validation(client, mocker):
+def test_api_pulls_endpoint_invalid_state_validation(auth_client, mocker):
     """Tests that an invalid state query parameter raises FastAPI 422 validation error."""
     mocker.patch("app.config.settings.CODESAGE_REPOSITORIES", "testowner/testrepo")
 
-    response = client.get("/api/repositories/testowner/testrepo/pulls?state=invalid_state")
+    response = auth_client.get("/api/repositories/testowner/testrepo/pulls?state=invalid_state")
     assert response.status_code == 422
 
 
-def test_api_pull_detail_endpoint(client, mocker):
+def test_api_pull_detail_endpoint(auth_client, mocker):
     """Tests GET /api/pulls/{owner}/{repo}/{number}."""
     mocker.patch("app.config.settings.CODESAGE_REPOSITORIES", "testowner/testrepo")
     mocker.patch("app.routes.api.get_pull_request", return_value={
@@ -244,7 +244,7 @@ def test_api_pull_detail_endpoint(client, mocker):
         "comments": 1
     })
 
-    response = client.get("/api/pulls/testowner/testrepo/10")
+    response = auth_client.get("/api/pulls/testowner/testrepo/10")
     assert response.status_code == 200
     data = response.json()
     assert data["number"] == 10
@@ -252,14 +252,14 @@ def test_api_pull_detail_endpoint(client, mocker):
     assert data["author"] == "dev"
 
 
-def test_api_review_endpoint_no_codesage_comments(client, mocker):
+def test_api_review_endpoint_no_codesage_comments(auth_client, mocker):
     """Tests PR review status endpoint when no CodeSage comments exist."""
     mocker.patch("app.config.settings.CODESAGE_REPOSITORIES", "testowner/testrepo")
     mocker.patch("app.routes.api.list_issue_comments", return_value=[
         {"id": 100, "body": "Human comment LGTM"}
     ])
 
-    response = client.get("/api/pulls/testowner/testrepo/10/review")
+    response = auth_client.get("/api/pulls/testowner/testrepo/10/review")
     assert response.status_code == 200
     data = response.json()
     assert data["reviewed"] is False
@@ -267,7 +267,7 @@ def test_api_review_endpoint_no_codesage_comments(client, mocker):
     assert data["latest_review"] is None
 
 
-def test_api_review_endpoint_with_single_review(client, mocker):
+def test_api_review_endpoint_with_single_review(auth_client, mocker):
     """Tests PR review status endpoint with one CodeSage review comment."""
     mocker.patch("app.config.settings.CODESAGE_REPOSITORIES", "testowner/testrepo")
     review_markdown = f"{CODESAGE_REVIEW_MARKER}\n\n## Summary\nOK\n\n## Overall Rating\n**9/10**\n"
@@ -275,7 +275,7 @@ def test_api_review_endpoint_with_single_review(client, mocker):
         {"id": 101, "created_at": "2026-08-01T10:00:00Z", "updated_at": "2026-08-01T10:00:00Z", "body": review_markdown}
     ])
 
-    response = client.get("/api/pulls/testowner/testrepo/10/review")
+    response = auth_client.get("/api/pulls/testowner/testrepo/10/review")
     assert response.status_code == 200
     data = response.json()
     assert data["reviewed"] is True
@@ -284,7 +284,7 @@ def test_api_review_endpoint_with_single_review(client, mocker):
     assert data["latest_review"]["comment_id"] == 101
 
 
-def test_api_review_endpoint_multiple_reviews_chooses_latest(client, mocker):
+def test_api_review_endpoint_multiple_reviews_chooses_latest(auth_client, mocker):
     """Tests PR review status endpoint chooses latest review comment when multiple exist."""
     mocker.patch("app.config.settings.CODESAGE_REPOSITORIES", "testowner/testrepo")
     rev1 = f"{CODESAGE_REVIEW_MARKER}\n## Overall Rating\n**6/10**"
@@ -295,7 +295,7 @@ def test_api_review_endpoint_multiple_reviews_chooses_latest(client, mocker):
         {"id": 102, "created_at": "2026-08-02T10:00:00Z", "updated_at": "2026-08-02T10:00:00Z", "body": rev2}
     ])
 
-    response = client.get("/api/pulls/testowner/testrepo/10/review")
+    response = auth_client.get("/api/pulls/testowner/testrepo/10/review")
     assert response.status_code == 200
     data = response.json()
     assert data["reviewed"] is True
@@ -304,11 +304,11 @@ def test_api_review_endpoint_multiple_reviews_chooses_latest(client, mocker):
     assert data["latest_review"]["overall_rating"] == 9
 
 
-def test_dashboard_empty_repository_config(client, mocker):
+def test_dashboard_empty_repository_config(auth_client, mocker):
     """Tests dashboard summary when CODESAGE_REPOSITORIES is empty."""
     mocker.patch("app.config.settings.CODESAGE_REPOSITORIES", "")
 
-    response = client.get("/api/dashboard")
+    response = auth_client.get("/api/dashboard")
     assert response.status_code == 200
     data = response.json()
     assert data["repositories_count"] == 0
@@ -318,7 +318,7 @@ def test_dashboard_empty_repository_config(client, mocker):
     assert data["average_score"] is None
 
 
-def test_dashboard_aggregation_with_repos(client, mocker):
+def test_dashboard_aggregation_with_repos(auth_client, mocker):
     """Tests dashboard summary metrics aggregation across monitored repositories."""
     mocker.patch("app.config.settings.CODESAGE_REPOSITORIES", "owner/repo1")
 
@@ -330,7 +330,7 @@ def test_dashboard_aggregation_with_repos(client, mocker):
         {"id": 1, "created_at": "2026-08-01T00:00:00Z", "body": rev_comment}
     ])
 
-    response = client.get("/api/dashboard")
+    response = auth_client.get("/api/dashboard")
     assert response.status_code == 200
     data = response.json()
     assert data["repositories_count"] == 1
@@ -339,12 +339,12 @@ def test_dashboard_aggregation_with_repos(client, mocker):
     assert data["average_score"] == 8.0
 
 
-def test_github_failure_produces_safe_api_response(client, mocker):
+def test_github_failure_produces_safe_api_response(auth_client, mocker):
     """Tests that GitHub REST API failures produce safe HTTP status codes without leaking tokens."""
     mocker.patch("app.config.settings.CODESAGE_REPOSITORIES", "testowner/testrepo")
     mocker.patch("app.routes.api.get_repository", return_value=None)
 
-    response = client.get("/api/repositories/testowner/testrepo")
+    response = auth_client.get("/api/repositories/testowner/testrepo")
     assert response.status_code == 404
     assert "not found on GitHub" in response.json()["detail"]
 

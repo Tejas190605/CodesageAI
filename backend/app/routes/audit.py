@@ -4,10 +4,15 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.db import AuditEvent
+from app.security.jwt_auth import get_current_user
 
 logger = logging.getLogger("codesage.routes.audit")
 
-router = APIRouter(prefix="/api/audit-events", tags=["Audit Log"])
+router = APIRouter(
+    prefix="/api/audit-events",
+    tags=["Audit Log"],
+    dependencies=[Depends(get_current_user)],
+)
 
 
 @router.get("")

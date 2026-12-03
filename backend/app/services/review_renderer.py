@@ -2,6 +2,8 @@ import re
 from typing import List, Dict, Optional
 from app.models.review import StructuredReview, ReviewCategory, ReviewSeverity
 
+from app.utils.diff_utils import sanitize_file_path
+
 # Centralized header marker for identifying CodeSage review comments
 CODESAGE_REVIEW_MARKER = "# CodeSage AI Review"
 
@@ -98,7 +100,9 @@ def render_review_markdown(review: StructuredReview) -> str:
             # File and Line location metadata
             location_parts = []
             if finding.file:
-                location_parts.append(f"**File:** `{finding.file.strip()}`")
+                clean_file = sanitize_file_path(finding.file)
+                if clean_file:
+                    location_parts.append(f"**File:** `{clean_file}`")
             if finding.line is not None:
                 location_parts.append(f"**Line:** `{finding.line}`")
 

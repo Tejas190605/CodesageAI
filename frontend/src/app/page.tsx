@@ -146,14 +146,19 @@ export default function DashboardPage() {
             </Card>
           ) : (
             <div className="space-y-3">
-              {data.recent_pull_requests.map((pr) => (
-                <PullRequestRow
-                  key={pr.number}
-                  owner="Tejas190605"
-                  repo="ResumeIQ"
-                  pr={pr}
-                />
-              ))}
+              {data.recent_pull_requests.map((pr) => {
+                const match = pr.html_url?.match(/github\.com\/([^/]+)\/([^/]+)\//);
+                const prOwner = match?.[1] || 'unknown';
+                const prRepo = match?.[2] || 'repository';
+                return (
+                  <PullRequestRow
+                    key={`${prOwner}/${prRepo}#${pr.number}`}
+                    owner={prOwner}
+                    repo={prRepo}
+                    pr={pr}
+                  />
+                );
+              })}
             </div>
           )}
         </div>

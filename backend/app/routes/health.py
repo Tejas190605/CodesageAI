@@ -35,7 +35,7 @@ def liveness_probe() -> Dict[str, str]:
 
 
 @router.get("/readiness")
-def readiness_probe(db: Session = Depends(get_db), response: Response = None) -> Dict[str, Any]:
+async def readiness_probe(db: Session = Depends(get_db), response: Response = None) -> Dict[str, Any]:
     """
     Readiness probe validating database and Redis connectivity before routing traffic.
     Returns 200 OK when dependencies are healthy, 503 Service Unavailable when degraded.
@@ -56,8 +56,8 @@ def readiness_probe(db: Session = Depends(get_db), response: Response = None) ->
 
     # 2. Probe Redis Connection
     try:
-        redis_client = get_redis_client()
-        if redis_client and redis_client.ping():
+        redis_client = await get_redis_client()
+        if redis_client and await redis_client.ping():
             health_details["redis"] = "healthy"
         else:
             health_details["redis"] = "fallback_memory"

@@ -130,17 +130,19 @@ def index_repository_contents(
     index_rec.failed_files = failed_files_count
     index_rec.status = "completed" if failed_files_count == 0 else "partial"
     index_rec.completed_at = utc_now()
+    index_rec.embedding_provider = "deterministic_hash"
+    index_rec.embedding_model = "sha256-768d-fallback"
     db.commit()
 
     latency_ms = int((time.time() - start_time) * 1000)
     ai_repo.log_ai_usage(
         db=db,
-        provider="gemini",
-        model="text-embedding-004",
+        provider="deterministic_hash",
+        model="sha256-768d-fallback",
         prompt_tokens=sum(len(c["content"]) // 4 for c in new_chunks_to_embed),
         completion_tokens=0,
         total_tokens=sum(len(c["content"]) // 4 for c in new_chunks_to_embed),
-        estimated_cost=0.00005 * len(new_chunks_to_embed),
+        estimated_cost=0.0,
         latency_ms=latency_ms,
         repository=repository
     )

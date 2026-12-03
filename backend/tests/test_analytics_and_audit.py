@@ -118,16 +118,16 @@ def test_analytics_aggregations_with_data(db_session):
     assert job_analytics["success_rate_percent"] == 100.0
 
 
-def test_analytics_and_audit_rest_apis(client):
+def test_analytics_and_audit_rest_apis(auth_client):
     """Tests REST endpoints for analytics and audit events."""
-    res_ov = client.get("/api/analytics/overview")
+    res_ov = auth_client.get("/api/analytics/overview")
     assert res_ov.status_code == 200
     assert "total_repositories" in res_ov.json()
 
-    res_ai = client.get("/api/analytics/ai-usage")
+    res_ai = auth_client.get("/api/analytics/ai-usage")
     assert res_ai.status_code == 200
     assert "total_tokens" in res_ai.json()
 
-    res_audit = client.get("/api/audit-events")
+    res_audit = auth_client.get("/api/audit-events")
     assert res_audit.status_code == 200
     assert "events" in res_audit.json()

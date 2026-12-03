@@ -4,13 +4,18 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
 from app.database import get_db
+from app.security.jwt_auth import get_current_user, require_role
 from app.services.llm_registry import llm_registry
 from app.services.prompt_service import prompt_service
 from app.db_repositories import ai_repo
 
 logger = logging.getLogger("codesage.routes.ai_platform")
 
-router = APIRouter(prefix="/api/ai", tags=["AI Platform Foundation"])
+router = APIRouter(
+    prefix="/api/ai",
+    tags=["AI Platform Foundation"],
+    dependencies=[Depends(get_current_user)],
+)
 
 
 class ModelConfigUpdatePayload(BaseModel):
@@ -128,10 +133,10 @@ def get_evaluations(db: Session = Depends(get_db)):
         return [
             {
                 "id": 1,
-                "run_name": "Baseline Security Suite",
+                "run_name": "Baseline Security Suite (Synthetic Sample)",
                 "provider": "gemini",
                 "model": "gemini-2.5-flash",
-                "status": "completed",
+                "status": "sample_baseline",
                 "quality_score": 98,
                 "total_tests": 10,
                 "passed_tests": 10,
@@ -141,7 +146,7 @@ def get_evaluations(db: Session = Depends(get_db)):
     return runs
 
 
-@router.post("/evaluations/run")
+@router.post("/evaluations/run", dependencies=[Depends(require_role(["admin"]))])
 def trigger_evaluation_run(payload: EvaluationRunPayload, db: Session = Depends(get_db)):
     """Triggers an automated evaluation run comparing quality & latency across models."""
     eval_run = ai_repo.EvaluationRun(

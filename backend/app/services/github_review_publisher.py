@@ -51,10 +51,12 @@ def build_pr_review_summary(
         sections.append("")
 
     if rule_results:
+        from app.utils.diff_utils import sanitize_file_path
         sections.append("## Key Findings & Suggested Actions")
         for idx, r in enumerate(rule_results[:10], start=1):
             badge = "🚨" if r.severity == "critical" else ("⚠️" if r.severity == "high" else "🔹")
-            loc = f"`{r.file_path}:L{r.start_line}`" if r.file_path and r.start_line else "Global"
+            clean_file = sanitize_file_path(r.file_path)
+            loc = f"`{clean_file}:L{r.start_line}`" if clean_file and r.start_line else "Global"
             item = f"{idx}. {badge} **[{r.severity.upper()}]** ({r.rule_key}) in {loc}\n   {r.message}"
             if r.evidence:
                 item += f"\n   > `Evidence:` {r.evidence}"
@@ -111,16 +113,18 @@ def prepare_inline_comments(
             fallback_summary_findings.append(r)
             continue
 
-        if r.file_path and r.file_path in valid_files_map and r.start_line:
+        from app.utils.diff_utils import sanitize_file_path
+        clean_path = sanitize_file_path(r.file_path)
+        if clean_path and clean_path in valid_files_map and r.start_line:
             target_line = r.start_line
             # Check if target line is within changed diff patch bounds
-            if target_line in valid_files_map[r.file_path]:
+            if target_line in valid_files_map[clean_path]:
                 comment_body = f"**[{r.severity.upper()}]** {r.message}"
                 if r.suggested_fix:
                     comment_body += f"\n\n{format_suggested_change(r.suggested_fix)}"
 
                 inline_comments.append({
-                    "path": r.file_path,
+                    "path": clean_path,
                     "line": target_line,
                     "side": "RIGHT",
                     "body": comment_body

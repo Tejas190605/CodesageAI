@@ -110,6 +110,13 @@ jobs:
           pip install alembic sqlalchemy
 
       - name: Validate Migration Revision History
+        env:
+          GEMINI_API_KEY: "ci-test-gemini-key"
+          GITHUB_TOKEN: "ci-test-github-token"
+          GITHUB_WEBHOOK_SECRET: "ci-test-webhook-secret"
+          DATABASE_URL: "sqlite:///./ci_migration_check.db"
         run: |
           cd backend
-          alembic check || true
+          alembic upgrade head
+          alembic check
+          rm -f ci_migration_check.db

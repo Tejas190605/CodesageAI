@@ -13,6 +13,7 @@ from app.services.github_service import (
     get_pull_request,
     get_pr_files,
     comment_on_pr,
+    post_pull_request_review,
 )
 from app.services.ai_review import review_code
 from app.services.retrieval_service import retrieve_context_for_pr
@@ -165,7 +166,6 @@ async def process_review_job(
 
         # 4. Post official GitHub PR review (with inline comments if available) or fallback to summary comment
         try:
-            from app.services.github_review_publisher import prepare_inline_comments
             inline_comments, _ = prepare_inline_comments(rule_results, files)
 
             post_pull_request_review(
@@ -256,3 +256,7 @@ async def run_worker_loop():
         except Exception as e:
             logger.error(f"[{WORKER_ID}] Error in worker loop: {e}")
             await asyncio.sleep(1)
+
+
+if __name__ == "__main__":
+    asyncio.run(run_worker_loop())

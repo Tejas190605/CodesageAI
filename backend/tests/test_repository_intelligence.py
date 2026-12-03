@@ -138,15 +138,15 @@ def test_rag_context_formatting_and_citations():
     assert "REPOSITORY CONTEXT" in rag["formatted_text"]
 
 
-def test_repository_intelligence_api_endpoints(client):
+def test_repository_intelligence_api_endpoints(auth_client):
     """Tests GET/POST repository indexing & search API endpoints."""
     # Index Status Endpoint
-    status_res = client.get("/api/repositories/test-org/api-repo/index/status")
+    status_res = auth_client.get("/api/repositories/test-org/api-repo/index/status")
     assert status_res.status_code == 200
     assert status_res.json()["status"] == "unindexed"
 
     # Trigger Indexing API
-    idx_res = client.post(
+    idx_res = auth_client.post(
         "/api/repositories/test-org/api-repo/index",
         json={
             "commit_sha": "sha-9999",
@@ -158,7 +158,7 @@ def test_repository_intelligence_api_endpoints(client):
     assert idx_res.json()["status"] == "completed"
 
     # Search Code API
-    search_res = client.post(
+    search_res = auth_client.post(
         "/api/search/code",
         json={
             "repository": "test-org/api-repo",

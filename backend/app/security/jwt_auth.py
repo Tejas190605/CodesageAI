@@ -60,18 +60,22 @@ def get_current_user(
         token = auth_credentials.credentials
 
     if not token:
-        # Development fallback mode when no token is supplied
-        dev_user = get_user_by_id(db, 1)
-        if dev_user:
-            return dev_user
-        # Return fallback mock admin user if database empty
-        return User(
-            id=1,
-            github_id=1001,
-            username="devadmin",
-            email="admin@codesage.ai",
-            name="CodeSage Admin",
-            role="admin"
+        if settings.ENVIRONMENT.lower() == "development" and settings.ALLOW_DEV_AUTH_BYPASS:
+            dev_user = get_user_by_id(db, 1)
+            if dev_user:
+                return dev_user
+            return User(
+                id=1,
+                github_id=1001,
+                username="devadmin",
+                email="admin@codesage.ai",
+                name="CodeSage Dev Admin",
+                role="admin",
+            )
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication credentials required",
+            headers={"WWW-Authenticate": "Bearer"},
         )
 
     payload = decode_access_token(token)

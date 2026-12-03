@@ -53,8 +53,34 @@ def db_session():
 
 @pytest.fixture
 def client() -> TestClient:
-    """FastAPI TestClient fixture."""
+    """Unauthenticated FastAPI TestClient fixture."""
     return TestClient(fastapi_app)
+
+
+@pytest.fixture
+def admin_headers(db_session) -> dict:
+    """Creates a test admin user in DB and returns signed Bearer auth headers."""
+    from app.db_repositories.user_repo import upsert_user
+    from app.security.jwt_auth import create_access_token
+
+    user = upsert_user(
+        db=db_session,
+        github_id=9001,
+        username="test-admin",
+        email="admin@example.local",
+        name="Test Admin",
+        role="admin",
+    )
+    token = create_access_token({"sub": str(user.id), "username": user.username, "role": user.role})
+    return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.fixture
+def auth_client(admin_headers) -> TestClient:
+    """FastAPI TestClient pre-configured with a real signed admin JWT header."""
+    c = TestClient(fastapi_app)
+    c.headers.update(admin_headers)
+    return c
 
 
 @pytest.fixture

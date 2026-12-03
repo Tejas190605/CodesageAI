@@ -24,18 +24,18 @@ def test_prompt_service_rendering():
     assert "system_prompt" in rendered
 
 
-def test_ai_providers_api_endpoint(client):
+def test_ai_providers_api_endpoint(auth_client):
     """Tests GET /api/ai/providers."""
-    res = client.get("/api/ai/providers")
+    res = auth_client.get("/api/ai/providers")
     assert res.status_code == 200
     json_resp = res.json()
     assert isinstance(json_resp, list)
     assert len(json_resp) >= 3
 
 
-def test_ai_prompts_api_endpoint(client):
+def test_ai_prompts_api_endpoint(auth_client):
     """Tests GET /api/ai/prompts."""
-    res = client.get("/api/ai/prompts")
+    res = auth_client.get("/api/ai/prompts")
     assert res.status_code == 200
     json_resp = res.json()
     assert isinstance(json_resp, list)
@@ -43,15 +43,15 @@ def test_ai_prompts_api_endpoint(client):
     assert json_resp[0]["name"] == "default_pr_review"
 
 
-def test_ai_model_settings_api_endpoints(client):
+def test_ai_model_settings_api_endpoints(auth_client):
     """Tests GET and PUT /api/ai/settings/{owner}/{repo}."""
     # GET default
-    get_res = client.get("/api/ai/settings/Tejas190605/codexproj")
+    get_res = auth_client.get("/api/ai/settings/Tejas190605/codexproj")
     assert get_res.status_code == 200
     assert get_res.json()["owner_repo"] == "Tejas190605/codexproj"
 
     # PUT update
-    put_res = client.put(
+    put_res = auth_client.put(
         "/api/ai/settings/Tejas190605/codexproj",
         json={
             "provider": "openai",
@@ -66,17 +66,17 @@ def test_ai_model_settings_api_endpoints(client):
     assert put_res.json()["model"] == "gpt-4o"
 
 
-def test_ai_usage_and_evaluations_api_endpoints(client):
+def test_ai_usage_and_evaluations_api_endpoints(auth_client):
     """Tests GET /api/ai/usage and /api/ai/evaluations API endpoints."""
-    usage_res = client.get("/api/ai/usage")
+    usage_res = auth_client.get("/api/ai/usage")
     assert usage_res.status_code == 200
     assert "summary" in usage_res.json()
 
-    eval_res = client.get("/api/ai/evaluations")
+    eval_res = auth_client.get("/api/ai/evaluations")
     assert eval_res.status_code == 200
     assert isinstance(eval_res.json(), list)
 
-    trigger_res = client.post(
+    trigger_res = auth_client.post(
         "/api/ai/evaluations/run",
         json={"run_name": "Regression Test Run", "provider": "gemini", "model": "gemini-2.5-flash"}
     )

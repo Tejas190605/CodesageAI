@@ -10,9 +10,14 @@ class Settings(BaseSettings):
     GITHUB_TOKEN: str
     GITHUB_WEBHOOK_SECRET: str
 
+    # Environment & Security Controls
+    ENVIRONMENT: str = "development"
+    ALLOW_DEV_AUTH_BYPASS: bool = False
+    ADMIN_GITHUB_USERNAME: str = ""
+
     # Monitored Repositories & CORS Configuration
     CODESAGE_REPOSITORIES: str = ""
-    CORS_ORIGINS: str = "http://localhost:3000"
+    CORS_ORIGINS: str = "http://localhost:3000,http://127.0.0.1:3000"
     FRONTEND_URL: str = "http://localhost:3000"
 
     # Database Persistence Configuration
@@ -76,7 +81,10 @@ class Settings(BaseSettings):
 
 def get_settings() -> Settings:
     """Returns the validated application settings instance."""
-    return Settings()
+    cfg = Settings()
+    if cfg.ENVIRONMENT.lower() == "production" and cfg.JWT_SECRET_KEY == "codesage-ai-super-secret-jwt-key-2026-secure":
+        raise ValueError("JWT_SECRET_KEY must be overridden with a secure random value in production.")
+    return cfg
 
 
 # Singleton instance for application-wide import

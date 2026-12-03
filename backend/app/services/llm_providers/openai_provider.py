@@ -44,4 +44,5 @@ class OpenAIProvider(BaseLLMProvider):
         )
 
     def health_check(self) -> bool:
-        return True
+        # Experimental stub only — no live OpenAI SDK/API key wired
+        return False

@@ -5,12 +5,16 @@ from sqlalchemy.orm import Session
 from pydantic import BaseModel
 from app.database import get_db
 from app.models.db import RepositoryIndex, CodeChunk
+from app.security.jwt_auth import get_current_user, require_role
 from app.services.semantic_search import semantic_search
 from app.services.repository_indexer import index_repository_contents
 
 logger = logging.getLogger("codesage.routes.repo_intelligence")
 
-router = APIRouter(tags=["Repository Intelligence & Semantic Search"])
+router = APIRouter(
+    tags=["Repository Intelligence & Semantic Search"],
+    dependencies=[Depends(get_current_user)],
+)
 
 
 class CodeSearchRequest(BaseModel):
@@ -87,7 +91,7 @@ def trigger_repository_indexing(
     }
 
 
-@router.delete("/api/repositories/{owner}/{repo}/index")
+@router.delete("/api/repositories/{owner}/{repo}/index", dependencies=[Depends(require_role(["admin"]))])
 def delete_repository_index(owner: str, repo: str, db: Session = Depends(get_db)) -> Dict[str, Any]:
     """Deletes repository index and purges all code chunks for a repository."""
     repository = f"{owner}/{repo}"

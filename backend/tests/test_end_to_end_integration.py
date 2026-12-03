@@ -113,7 +113,7 @@ def test_e2e_worker_review_pipeline_execution(db_session, monkeypatch):
         }
     ]
     monkeypatch.setattr("app.worker.get_pr_files", lambda owner, repo, num: test_files)
-    monkeypatch.setattr("app.worker.comment_on_pr", lambda repo, num, body: True)
+    monkeypatch.setattr("app.worker.post_pull_request_review", lambda **kwargs: 200)
 
     # 2. Mock external Gemini LLM response
     mock_structured = StructuredReview(
@@ -212,7 +212,7 @@ def test_e2e_tenant_isolation_and_rbac_boundaries(db_session):
     assert all(c.repository == "tenant-2/repo-beta" for c in chunks_2)
 
 
-def test_e2e_api_contract_shapes(client):
+def test_e2e_api_contract_shapes(auth_client):
     """
     Step 10 Integration Test:
     Validates API route response shapes against frontend/src/lib/api.ts contract expectations.
@@ -234,5 +234,5 @@ def test_e2e_api_contract_shapes(client):
     ]
 
     for ep in endpoints:
-        res = client.get(ep)
+        res = auth_client.get(ep)
         assert res.status_code == 200, f"Endpoint '{ep}' returned status {res.status_code}"

@@ -1,13 +1,15 @@
 import logging
+import secrets
 import urllib.parse
-from typing import Dict, Any, List
+from datetime import timedelta
+from typing import Dict, Any, List, Optional
 import requests
 from fastapi import APIRouter, Depends, HTTPException, Response, Request, status
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 from app.config import settings
 from app.database import get_db
-from app.security.jwt_auth import create_access_token, get_current_user
+from app.security.jwt_auth import create_access_token, decode_access_token, get_current_user
 from app.db_repositories.user_repo import (
     upsert_user,
     upsert_organization,
@@ -37,21 +39,33 @@ def github_login(request: Request):
     if callback_url.startswith("http://") and "localhost" not in callback_url and "127.0.0.1" not in callback_url:
         callback_url = "https://" + callback_url[7:]
 
+    state_token = create_access_token(
+        {"type": "oauth_state", "nonce": secrets.token_urlsafe(16)},
+        expires_delta=timedelta(minutes=10),
+    )
     params = {
         "client_id": client_id,
         "scope": "read:user user:email read:org",
-        "redirect_uri": callback_url
+        "redirect_uri": callback_url,
+        "state": state_token,
     }
     url = f"https://github.com/login/oauth/authorize?{urllib.parse.urlencode(params)}"
     return {"oauth_enabled": True, "auth_url": url}
 
 
 @router.get("/github/callback")
-def github_callback(code: str, response: Response, db: Session = Depends(get_db)):
+def github_callback(code: str, state: str, response: Response, db: Session = Depends(get_db)):
     """
-    GitHub OAuth callback endpoint. Exchanges code for GitHub user access token,
+    GitHub OAuth callback endpoint. Validates OAuth state, exchanges code for GitHub user access token,
     fetches GitHub profile & orgs, creates/updates User in DB, and sets HTTP-only session cookie.
     """
+    state_payload = decode_access_token(state)
+    if not state_payload or state_payload.get("type") != "oauth_state":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired OAuth state parameter."
+        )
+
     client_id = settings.GITHUB_CLIENT_ID
     client_secret = settings.GITHUB_CLIENT_SECRET
 
@@ -96,6 +110,7 @@ def github_callback(code: str, response: Response, db: Session = Depends(get_db)
     avatar_url = user_data.get("avatar_url")
 
     # Upsert user record in DB
+    admin_username = settings.ADMIN_GITHUB_USERNAME.strip()
     user = upsert_user(
         db=db,
         github_id=github_id,
@@ -103,7 +118,7 @@ def github_callback(code: str, response: Response, db: Session = Depends(get_db)
         email=email,
         name=name,
         avatar_url=avatar_url,
-        role="admin" if username == "Tejas190605" else "member"
+        role="admin" if (admin_username and username == admin_username) else "member"
     )
 
     # 3. Fetch user organizations from GitHub API
@@ -143,6 +158,7 @@ def github_callback(code: str, response: Response, db: Session = Depends(get_db)
         key="codesage_session",
         value=access_token,
         httponly=True,
+        secure=settings.ENVIRONMENT.lower() == "production",
         max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
         samesite="lax"
     )

@@ -167,11 +167,11 @@ def test_github_review_publisher_and_inline_bounds():
     assert inlines[0]["line"] == 12
 
 
-def test_policy_rest_api_endpoints(client):
+def test_policy_rest_api_endpoints(auth_client):
     """Tests policy listing and effective policy REST endpoints."""
-    res1 = client.get("/api/policies")
+    res1 = auth_client.get("/api/policies")
     assert res1.status_code == 200
 
-    res2 = client.get("/api/policies/effective/test-owner/test-repo")
+    res2 = auth_client.get("/api/policies/effective/test-owner/test-repo")
     assert res2.status_code == 200
     assert "effective_policy" in res2.json()

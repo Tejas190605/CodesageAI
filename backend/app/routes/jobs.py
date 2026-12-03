@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.db import ReviewJob
+from app.security.jwt_auth import get_current_user, require_role
 from app.services.queue_service import (
     enqueue_review,
     get_job_by_id,
@@ -18,7 +19,7 @@ from pydantic import BaseModel
 
 logger = logging.getLogger("codesage.routes.jobs")
 
-router = APIRouter(tags=["jobs-api"])
+router = APIRouter(tags=["jobs-api"], dependencies=[Depends(get_current_user)])
 
 
 class TriggerJobRequest(BaseModel):
@@ -108,7 +109,7 @@ def retry_failed_job(
     }
 
 
-@router.delete("/api/jobs/{job_id}")
+@router.delete("/api/jobs/{job_id}", dependencies=[Depends(require_role(["admin"]))])
 def cancel_or_delete_job(
     job_id: str,
     db: Session = Depends(get_db)

@@ -82,12 +82,13 @@ def test_get_worker_health_metrics(db_session):
 def test_worker_process_review_job_success(db_session, mocker):
     mocker.patch("app.worker.get_pull_request", return_value={"title": "Test PR", "state": "open", "user": {"login": "dev"}})
     mocker.patch("app.worker.get_pr_files", return_value=[{"filename": "main.py", "patch": "diff"}])
-    mocker.patch("app.worker.comment_on_pr", return_value=201)
+    mock_pub = mocker.patch("app.worker.post_pull_request_review", return_value=200)
 
     job = enqueue_review(db_session, "Tejas190605", "codexproj", pr_number=1)
 
     res = asyncio.run(process_review_job("Tejas190605", "codexproj", 1, job.job_id))
     assert res["status"] == "completed"
+    mock_pub.assert_called_once()
 
     db_session.expire_all()
     updated = get_job_by_id(db_session, job.job_id)
@@ -119,20 +120,20 @@ def test_worker_process_review_job_retry_and_dead_letter(db_session, mocker):
     assert updated2.attempts == settings.MAX_RETRIES
 
 
-def test_api_jobs_and_worker_health_endpoints(client, db_session):
+def test_api_jobs_and_worker_health_endpoints(auth_client, db_session):
     job = enqueue_review(db_session, "owner", "repo", pr_number=5)
 
-    res_jobs = client.get("/api/jobs")
+    res_jobs = auth_client.get("/api/jobs")
     assert res_jobs.status_code == 200
     data_jobs = res_jobs.json()
     assert len(data_jobs) == 1
     assert data_jobs[0]["job_id"] == job.job_id
 
-    res_detail = client.get(f"/api/jobs/{job.job_id}")
+    res_detail = auth_client.get(f"/api/jobs/{job.job_id}")
     assert res_detail.status_code == 200
     assert res_detail.json()["pr_number"] == 5
 
-    res_health = client.get("/api/worker/health")
+    res_health = auth_client.get("/api/worker/health")
     assert res_health.status_code == 200
     assert res_health.json()["queue_depth"] == 1
 

@@ -106,22 +106,42 @@ def test_github_app_jwt_fallback_mode():
     assert token is not None  # Fallback to GITHUB_TOKEN
 
 
-def test_auth_me_and_logout_endpoints(client):
-    """Tests /api/auth/me and /api/auth/logout HTTP endpoints."""
-    res_me = client.get("/api/auth/me")
+def test_auth_me_and_logout_endpoints(client, auth_client):
+    """Tests unauthenticated 401 and authenticated /api/auth/me and /api/auth/logout."""
+    res_unauth = client.get("/api/auth/me")
+    assert res_unauth.status_code == 401
+
+    res_me = auth_client.get("/api/auth/me")
     assert res_me.status_code == 200
     data_me = res_me.json()
-    assert "username" in data_me
-    assert "role" in data_me
+    assert data_me["username"] == "test-admin"
+    assert data_me["role"] == "admin"
 
-    res_logout = client.post("/api/auth/logout")
+    res_logout = auth_client.post("/api/auth/logout")
     assert res_logout.status_code == 200
     assert res_logout.json()["status"] == "logged_out"
 
 
-def test_installations_and_onboard_endpoints(client):
+def test_protected_routes_reject_unauthenticated_and_non_admin(client, db_session):
+    """Tests that mutation/read API routes fail closed (401) and enforce RBAC (403)."""
+    assert client.get("/api/dashboard").status_code == 401
+    assert client.get("/api/jobs").status_code == 401
+    assert client.post("/api/jobs/trigger", json={"owner": "o", "repo": "r", "pr_number": 1}).status_code == 401
+    assert client.get("/api/audit-events").status_code == 401
+
+    member = upsert_user(db_session, github_id=8801, username="member-user", role="member")
+    member_token = create_access_token({"sub": str(member.id), "username": member.username, "role": "member"})
+    res_forbidden = client.put(
+        "/api/policies/repositories/o/r",
+        headers={"Authorization": f"Bearer {member_token}"},
+        json={"rules": {}},
+    )
+    assert res_forbidden.status_code == 403
+
+
+def test_installations_and_onboard_endpoints(auth_client):
     """Tests GET /api/installations and POST /api/installations/onboard endpoints."""
-    res_list = client.get("/api/installations")
+    res_list = auth_client.get("/api/installations")
     assert res_list.status_code == 200
 
     onboard_payload = {
@@ -130,7 +150,7 @@ def test_installations_and_onboard_endpoints(client):
         "default_branch": "main",
         "private": False
     }
-    res_onboard = client.post("/api/installations/onboard", json=onboard_payload)
+    res_onboard = auth_client.post("/api/installations/onboard", json=onboard_payload)
     assert res_onboard.status_code == 200
     assert res_onboard.json()["status"] == "onboarded"
     assert res_onboard.json()["repository"] == "testowner/newrepo"

@@ -11,8 +11,29 @@ import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/ui/States'
 import { Card } from '@/components/ui/Card';
 import { GitBranch, GitPullRequest, ShieldCheck, Star, Bot, ArrowRight, Server } from 'lucide-react';
 
+interface SampleFinding {
+  rule_id: string;
+  severity: string;
+  file: string;
+  line: number;
+  message: string;
+  source: string;
+}
+
+interface SampleReviewData {
+  repository: string;
+  pr_number: number;
+  analysis_mode: string;
+  llm_generated: boolean;
+  reviewer: string;
+  sample_diff: string;
+  findings: SampleFinding[];
+}
+
 export default function DashboardPage() {
   const [data, setData] = useState<DashboardSummary | null>(null);
+  const [sampleReview, setSampleReview] = useState<SampleReviewData | null>(null);
+  const [severityFilter, setSeverityFilter] = useState<'all' | 'high' | 'low'>('all');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
@@ -32,6 +53,20 @@ export default function DashboardPage() {
           setLoading(false);
         }
       });
+
+    const apiBase = (process.env.NEXT_PUBLIC_API_BASE_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '');
+    const token = typeof window !== 'undefined' ? window.localStorage.getItem('codesage_demo_token') : null;
+    if (token) {
+      fetch(`${apiBase}/api/auth/demo/sample-review`, {
+        headers: { Authorization: `Bearer ${token}` },
+        credentials: 'include',
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((sr) => {
+          if (isMounted && sr) setSampleReview(sr);
+        })
+        .catch(() => {});
+    }
 
     return () => {
       isMounted = false;
@@ -179,7 +214,76 @@ export default function DashboardPage() {
             </Link>
           </div>
 
-          {data.recent_pull_requests.length === 0 ? (
+          {sampleReview ? (
+            <Card className="p-5 border-zinc-800 bg-zinc-950/80 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-3">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-xs font-semibold text-zinc-100">
+                      {sampleReview.repository} #{sampleReview.pr_number}
+                    </span>
+                    <span className="rounded bg-emerald-500/10 border border-emerald-500/30 px-2 py-0.5 text-[11px] font-medium text-emerald-300">
+                      Deterministic Static Analysis (LLM: {sampleReview.llm_generated ? 'Active' : 'Off'})
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-zinc-400 mt-1">app/demo_repo/queries.py</p>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  {(['all', 'high', 'low'] as const).map((sev) => (
+                    <button
+                      key={sev}
+                      type="button"
+                      onClick={() => setSeverityFilter(sev)}
+                      className={`rounded-md px-2.5 py-1 text-xs font-medium capitalize transition ${
+                        severityFilter === sev
+                          ? 'bg-indigo-500 text-white'
+                          : 'bg-zinc-900 text-zinc-400 hover:text-zinc-200 border border-zinc-800'
+                      }`}
+                    >
+                      {sev}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <pre className="overflow-x-auto rounded-lg border border-zinc-800 bg-[#090d16] p-3.5 font-mono text-xs leading-6 text-zinc-200">
+                {sampleReview.sample_diff.split('\n').filter(Boolean).map((line, idx) => (
+                  <div key={idx} className="flex gap-4">
+                    <span className="select-none text-zinc-600 w-5 text-right">{idx + 1}</span>
+                    <span>{line}</span>
+                  </div>
+                ))}
+              </pre>
+
+              <div className="space-y-2">
+                {sampleReview.findings
+                  .filter((f) => severityFilter === 'all' || f.severity === severityFilter)
+                  .map((f) => (
+                    <div
+                      key={f.rule_id}
+                      className="rounded-lg border border-zinc-800 bg-zinc-900/70 p-3 text-xs flex items-start justify-between gap-3"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono font-semibold text-zinc-200">{f.rule_id}</span>
+                          <span className="text-zinc-500">Line {f.line}</span>
+                        </div>
+                        <p className="text-zinc-300">{f.message}</p>
+                      </div>
+                      <span
+                        className={`shrink-0 rounded px-2 py-0.5 font-semibold uppercase text-[10px] ${
+                          f.severity === 'high'
+                            ? 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
+                            : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                        }`}
+                      >
+                        {f.severity}
+                      </span>
+                    </div>
+                  ))}
+              </div>
+            </Card>
+          ) : data.recent_pull_requests.length === 0 ? (
             <Card className="text-center py-8 text-zinc-500 text-xs">
               No recent pull requests found across monitored repositories.
             </Card>

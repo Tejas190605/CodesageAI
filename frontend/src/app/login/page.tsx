@@ -53,6 +53,10 @@ export default function LoginPage() {
       const apiBase = (process.env.NEXT_PUBLIC_API_BASE_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '');
       const res = await fetch(`${apiBase}/api/auth/demo`, { method: 'POST', credentials: 'include' });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const payload = await res.json();
+      if (payload?.access_token && typeof window !== 'undefined') {
+        window.localStorage.setItem('codesage_demo_token', payload.access_token);
+      }
       window.location.href = '/';
     } catch (err) {
       setMessage(err instanceof Error ? err.message : 'Demo session failed.');

@@ -41,11 +41,17 @@ class ApiError extends Error {
 
 async function fetchJson<T>(endpoint: string, options?: RequestInit): Promise<T> {
   const url = `${API_BASE_URL}${endpoint}`;
+  const demoToken =
+    typeof window !== 'undefined' ? window.localStorage.getItem('codesage_demo_token') : null;
+  const authHeader: Record<string, string> = demoToken
+    ? { Authorization: `Bearer ${demoToken}` }
+    : {};
   try {
     const response = await fetch(url, {
       ...options,
       headers: {
         'Content-Type': 'application/json',
+        ...authHeader,
         ...(options?.headers || {}),
       },
       credentials: 'include',

@@ -54,9 +54,48 @@ export default function DashboardPage() {
   }
 
   if (error) {
+    const handleLaunchDemo = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const apiBase = (process.env.NEXT_PUBLIC_API_BASE_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '');
+        const res = await fetch(`${apiBase}/api/auth/demo`, { method: 'POST', credentials: 'include' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const payload = await res.json();
+        if (payload?.access_token && typeof window !== 'undefined') {
+          window.localStorage.setItem('codesage_demo_token', payload.access_token);
+        }
+        setReloadToken((prev) => prev + 1);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'Demo login failed.');
+        setLoading(false);
+      }
+    };
+
     return (
-      <div>
-        <PageHeader title="Dashboard" description="System Overview" />
+      <div className="space-y-6">
+        <PageHeader title="Dashboard" description="Developer Intelligence & Automated PR Review" />
+        <Card className="p-8 border-zinc-800 bg-zinc-900/60 space-y-5">
+          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+            <div className="space-y-1.5">
+              <p className="text-xs font-semibold uppercase tracking-wider text-indigo-400">
+                Restricted Portfolio Demonstration
+              </p>
+              <h2 className="text-xl font-bold text-zinc-100">
+                Explore CodeSage AI without GitHub OAuth
+              </h2>
+              <p className="text-xs text-zinc-400 max-w-2xl">
+                Launch a read-only viewer session on the isolated demonstration database to inspect monitored repositories, deterministic static-analysis findings, and review metrics.
+              </p>
+            </div>
+            <button
+              onClick={handleLaunchDemo}
+              className="shrink-0 rounded-xl bg-indigo-500 hover:bg-indigo-400 px-5 py-2.5 text-sm font-semibold text-white transition"
+            >
+              Launch Demo Reviewer Session
+            </button>
+          </div>
+        </Card>
         <ErrorState message={error} onRetry={handleRetry} />
       </div>
     );

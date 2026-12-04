@@ -191,10 +191,10 @@ export default function DashboardPage() {
       />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <MetricCard title="Review Scenarios" value={scenarios.length || 25} icon={GitBranch} subtitle="5 sample repositories" />
-        <MetricCard title="Active Findings" value={displayedFindings.length} icon={GitPullRequest} subtitle="Deterministic AST + rules" />
-        <MetricCard title="Security Rules" value={12} icon={ShieldCheck} subtitle="Active static patterns" />
-        <MetricCard title="Review Mode" value="Static AST" icon={Star} subtitle="No external LLM keys needed" />
+        <MetricCard title="Review Scenarios" value={scenarios.length || 25} icon={GitBranch} />
+        <MetricCard title="Active Findings" value={displayedFindings.length} icon={GitPullRequest} />
+        <MetricCard title="Security Rules" value={12} icon={ShieldCheck} />
+        <MetricCard title="Review Mode" value="Static AST" icon={Star} />
       </div>
 
       {activeScenario ? (

@@ -228,37 +228,45 @@ def demo_reviewer_session(response: Response, db: Session = Depends(get_db)):
 @router.get("/demo/sample-review")
 def demo_sample_review(current_user: User = Depends(get_current_user)):
     """Returns deterministic static-analysis findings for a controlled synthetic sample PR."""
-    sample_diff = (
-        "def fetch_user(cursor, user_id):\n"
-        "    query = f\"SELECT * FROM users WHERE id = {user_id}\"\n"
-        "    return cursor.execute(query)\n"
-    )
-    findings = [
-        {
-            "rule_id": "CS-SEC-001",
-            "severity": "high",
-            "file": "app/demo_repo/queries.py",
-            "line": 2,
-            "message": "Potential SQL injection via f-string interpolation; use parameterized queries.",
-            "source": "deterministic_static_rule",
-        },
-        {
-            "rule_id": "CS-TYPE-002",
-            "severity": "low",
-            "file": "app/demo_repo/queries.py",
-            "line": 1,
-            "message": "Missing return type annotation on public function 'fetch_user'.",
-            "source": "deterministic_static_rule",
-        },
-    ]
+    from app.services.demo_scenarios import DEMO_SCENARIOS, run_deterministic_analysis
+    sc = DEMO_SCENARIOS[20]
     return {
-        "repository": "codesage-demo/sample-service",
+        "repository": sc["repo"],
         "pr_number": 1,
         "analysis_mode": "deterministic",
         "llm_generated": False,
         "reviewer": current_user.username,
-        "sample_diff": sample_diff,
-        "findings": findings,
+        "sample_diff": sc["code"],
+        "findings": run_deterministic_analysis(sc["code"], sc["file"]),
+    }
+
+
+@router.get("/demo/scenarios")
+def demo_scenarios(current_user: User = Depends(get_current_user)):
+    """Returns all 25 controlled code-review scenarios with live deterministic findings."""
+    from app.services.demo_scenarios import DEMO_SCENARIOS, run_deterministic_analysis
+    enriched = []
+    for sc in DEMO_SCENARIOS:
+        enriched.append({
+            **sc,
+            "analysis_mode": "deterministic",
+            "llm_generated": False,
+            "findings": run_deterministic_analysis(sc["code"], sc["file"]),
+        })
+    return {"total": len(enriched), "reviewer": current_user.username, "scenarios": enriched}
+
+
+@router.post("/demo/analyze")
+def demo_analyze_code(payload: dict, current_user: User = Depends(get_current_user)):
+    """Execute deterministic static analysis on user-supplied sample code (no code execution)."""
+    from app.services.demo_scenarios import run_deterministic_analysis
+    code = str(payload.get("code", ""))[:8000]
+    filename = str(payload.get("filename", "sample.py"))[:120]
+    return {
+        "analysis_mode": "deterministic",
+        "llm_generated": False,
+        "file": filename,
+        "findings": run_deterministic_analysis(code, filename),
     }
 
 

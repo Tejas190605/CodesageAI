@@ -155,7 +155,7 @@ export default function DashboardPage() {
     );
   }
 
-  if (data.status === 'unconfigured' && !activeScenario) {
+  if ((data as { status?: string }).status === 'unconfigured' && !activeScenario) {
     return (
       <div>
         <PageHeader title="Dashboard" description="CodeSage AI workspace overview" />

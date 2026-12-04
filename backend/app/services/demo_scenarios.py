@@ -56,12 +56,15 @@ def run_deterministic_analysis(code: str, filename: str = "sample.py") -> List[D
         ("CS-TYPE-001", "low", r":\s*any\b", "Avoid implicit/explicit 'any' type; declare a concrete TypeScript type."),
         ("CS-BUG-001", "medium", r"==\s*None\b", "Use 'is None' instead of '==' for None identity comparison."),
         ("CS-BUG-002", "medium", r"def\s+\w+\([^)]*=\s*\[\s*\]", "Mutable default list argument shared across calls; default to None."),
+        ("CS-REL-003", "medium", r"^\s*(?!with\b).*\bopen\s*\(", "Open file handles with a 'with' context manager to guarantee deterministic cleanup."),
     ]
 
     for idx, line in enumerate(lines, start=1):
         for rule_id, sev, regex, msg in patterns:
             if re.search(regex, line):
                 if rule_id == "CS-REL-002" and "timeout=" in line:
+                    continue
+                if rule_id == "CS-REL-003" and re.search(r"^\s*with\b", line):
                     continue
                 findings.append({
                     "rule_id": rule_id,
@@ -71,20 +74,62 @@ def run_deterministic_analysis(code: str, filename: str = "sample.py") -> List[D
                     "message": msg,
                     "source": "deterministic_static_rule",
                 })
+        if filename.endswith((".js", ".jsx", ".ts", ".tsx")) and re.search(r"(?<![=!<>])==(?!=)", line):
+            findings.append({
+                "rule_id": "CS-BUG-003",
+                "severity": "medium",
+                "file": filename,
+                "line": idx,
+                "message": "Use strict equality ('===') in JavaScript/TypeScript to avoid type coercion bugs.",
+                "source": "deterministic_static_rule",
+            })
+
+    if filename.endswith((".js", ".jsx", ".ts", ".tsx")) and "fetch(" in code and ".ok" not in code:
+        findings.append({
+            "rule_id": "CS-REL-004",
+            "severity": "medium",
+            "file": filename,
+            "line": 1,
+            "message": "Verify fetch() response.ok before parsing JSON to handle non-2xx HTTP responses.",
+            "source": "deterministic_static_rule",
+        })
 
     if filename.endswith(".py"):
         try:
             tree = ast.parse(code)
             for node in ast.walk(tree):
-                if isinstance(node, ast.FunctionDef) and node.returns is None:
-                    findings.append({
-                        "rule_id": "CS-TYPE-002",
-                        "severity": "low",
-                        "file": filename,
-                        "line": node.lineno,
-                        "message": f"Missing return type annotation on function '{node.name}'.",
-                        "source": "deterministic_ast_check",
-                    })
+                if isinstance(node, ast.FunctionDef):
+                    if node.returns is None:
+                        findings.append({
+                            "rule_id": "CS-TYPE-002",
+                            "severity": "low",
+                            "file": filename,
+                            "line": node.lineno,
+                            "message": f"Missing return type annotation on function '{node.name}'.",
+                            "source": "deterministic_ast_check",
+                        })
+                    for i, stmt in enumerate(node.body[:-1]):
+                        if isinstance(stmt, ast.Return):
+                            findings.append({
+                                "rule_id": "CS-QUAL-002",
+                                "severity": "medium",
+                                "file": filename,
+                                "line": node.body[i + 1].lineno,
+                                "message": f"Unreachable dead code after return statement in '{node.name}'.",
+                                "source": "deterministic_ast_check",
+                            })
+                            break
+                    has_div = any(isinstance(sub, ast.BinOp) and isinstance(sub.op, ast.Div) for sub in ast.walk(node))
+                    has_guard = any(isinstance(sub, (ast.If, ast.IfExp, ast.Try)) for sub in ast.walk(node))
+                    if has_div and not has_guard:
+                        findings.append({
+                            "rule_id": "CS-REL-005",
+                            "severity": "medium",
+                            "file": filename,
+                            "line": node.lineno,
+                            "message": f"Unprotected division in '{node.name}'; guard against zero divisor.",
+                            "source": "deterministic_ast_check",
+                        })
         except SyntaxError as exc:
             findings.append({
                 "rule_id": "CS-SYNTAX-001",

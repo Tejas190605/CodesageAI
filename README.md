@@ -6,7 +6,7 @@ CodeSage AI automates GitHub pull request code reviews using webhook HMAC SHA-25
 ## Live Demo & Screenshots
 
 - **Live Application:** [https://frontend-eta-seven-m7bx9umj7l.vercel.app](https://frontend-eta-seven-m7bx9umj7l.vercel.app)
-- **Demo Access:** Restricted Viewer Demo (`Launch Demo Reviewer Session` on `/login`, deterministic static sample PR review)
+- **Demo Access:** Interactive PR Review Explorer (`Launch Demo Reviewer Session`) with **25 PR scenarios across 5 repositories**, live AST + policy rule evaluation (`POST /api/auth/demo/analyze`), and Original vs. Recommended Remediation comparison
 
 ![CodeSage AI Desktop Overview](docs/screenshots/01-overview.png)
 
